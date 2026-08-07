@@ -7,6 +7,7 @@ import {
   QA_EVIDENCE_SUMMARY_SCHEMA_VERSION,
   buildPlaywrightEvidenceSummary,
   buildQaSuiteEvidenceSummary,
+  buildScriptEvidenceSummary,
   buildVitestEvidenceSummary,
   validateQaEvidenceSummaryJson,
 } from "./evidence-summary.js";
@@ -497,5 +498,58 @@ describe("evidence summary", () => {
         },
       },
     });
+  });
+
+  it("keeps diagnostic script evidence outside live provider qualification", () => {
+    const evidence = buildScriptEvidenceSummary({
+      artifactPaths: [{ kind: "summary", path: "summary.json" }],
+      evidenceClass: "diagnostic_only",
+      generatedAt: "2026-08-07T00:00:00.000Z",
+      primaryModel: "ollama/qwen3.5:9b",
+      providerMode: "diagnostic-only",
+      results: [{ id: "diagnostic-cell", status: "pass" }],
+      targets: [
+        {
+          id: "diagnostic-cell",
+          sourcePath: "scripts/code-mode-model-matrix.ts",
+          title: "OpenClaw Code Mode diagnostic",
+        },
+      ],
+    });
+
+    expect(validateQaEvidenceSummaryJson(evidence)).toEqual(evidence);
+    expect(evidence.entries[0]?.evidenceClass).toBe("diagnostic_only");
+    expect(evidence.entries[0]?.execution?.provider).toEqual({
+      id: "ollama",
+      live: false,
+      model: {
+        name: "qwen3.5:9b",
+        ref: "ollama/qwen3.5:9b",
+      },
+      fixture: "diagnostic-only",
+    });
+    expect(evidence.entries[0]?.execution?.provider).not.toHaveProperty("auth");
+
+    const slimEvidence = buildScriptEvidenceSummary({
+      artifactPaths: [{ kind: "summary", path: "summary.json" }],
+      evidenceClass: "diagnostic_only",
+      evidenceMode: "slim",
+      generatedAt: "2026-08-07T00:00:00.000Z",
+      primaryModel: "ollama/qwen3.5:9b",
+      providerMode: "diagnostic-only",
+      results: [{ id: "diagnostic-cell", status: "pass" }],
+      targets: [
+        {
+          id: "diagnostic-cell",
+          sourcePath: "scripts/code-mode-model-matrix.ts",
+          title: "OpenClaw Code Mode diagnostic",
+        },
+      ],
+    });
+    expect(slimEvidence.entries[0]).toMatchObject({
+      evidenceClass: "diagnostic_only",
+      test: { id: "diagnostic-cell" },
+    });
+    expect(slimEvidence.entries[0]).not.toHaveProperty("execution");
   });
 });
