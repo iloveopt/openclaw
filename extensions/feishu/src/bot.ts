@@ -512,6 +512,7 @@ export async function handleFeishuMessage(params: {
     : null;
   let effectiveThreadId = ctx.threadId;
   if (
+    !ctx.suppressReplyTarget &&
     isGroup &&
     ctx.chatType === "topic_group" &&
     !effectiveThreadId &&
@@ -519,12 +520,13 @@ export async function handleFeishuMessage(params: {
   ) {
     // Synthetic turns keep a local dedupe ID in messageId; their explicit reply target is
     // the real Feishu message ID that topic hydration can send back to the provider.
-    const topicHydrationMessageId = ctx.replyTargetMessageId ?? ctx.messageId;
+    const topicHydrationMessageId =
+      ctx.replyTargetMessageId ?? (ctx.suppressReplyTarget ? undefined : ctx.messageId);
     try {
       const messageInfo = await getMessageFeishu({
         cfg,
         accountId: account.accountId,
-        messageId: topicHydrationMessageId,
+        messageId: topicHydrationMessageId!,
       });
       const hydratedThreadId = messageInfo?.threadId?.trim();
       if (hydratedThreadId) {
@@ -1381,7 +1383,10 @@ export async function handleFeishuMessage(params: {
             : undefined,
         },
         media: inboundMedia,
-        messageId: ctx.messageId,
+        eventId: ctx.messageId.startsWith("card-action-") ? ctx.messageId : undefined,
+        messageId: ctx.messageId.startsWith("card-action-")
+          ? ctx.replyTargetMessageId
+          : ctx.messageId,
         timestamp: messageCreateTimeMs,
         from: feishuFrom,
         sender: {

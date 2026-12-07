@@ -29,6 +29,17 @@ describe("inbound dedupe", () => {
     resetInboundDedupe();
   });
 
+  it("keeps independent callback events distinct from their shared original message", () => {
+    const first = {
+      ...sharedInboundContext,
+      MessageSid: "om_original",
+      InboundEventId: "callback-one",
+    };
+    const second = { ...first, InboundEventId: "callback-two" };
+    expect(claimKey(first)).not.toBe(claimKey(second));
+    expect(claimKey(first)).toBe(claimKey({ ...first, MessageSid: undefined }));
+  });
+
   it("deduplicates inbound messages with equivalent numeric and string thread ids", () => {
     expect(claimKey({ ...sharedInboundContext, MessageThreadId: 77 })).toBe(
       claimKey({ ...sharedInboundContext, MessageThreadId: "77" }),

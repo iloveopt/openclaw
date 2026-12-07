@@ -2,6 +2,7 @@
 import type { ClawdbotConfig, RuntimeEnv } from "../runtime-api.js";
 import { resolveFeishuRuntimeAccount } from "./accounts.js";
 import { createFeishuClient } from "./client.js";
+import { assertFeishuMessageId } from "./message-id.js";
 import { getFeishuRuntime } from "./runtime.js";
 import {
   FeishuBackoffError,
@@ -39,6 +40,7 @@ export async function addTypingIndicator(params: {
   runtime?: RuntimeEnv;
 }): Promise<TypingIndicatorState> {
   const { cfg, messageId, accountId, runtime } = params;
+  assertFeishuMessageId(messageId);
   const account = resolveFeishuRuntimeAccount({ cfg, accountId });
   if (!account.configured) {
     return { messageId, reactionId: null };
@@ -96,6 +98,7 @@ export async function removeTypingIndicator(params: {
   runtime?: RuntimeEnv;
 }): Promise<void> {
   const { cfg, state, accountId, runtime } = params;
+  assertFeishuMessageId(state.messageId);
   if (!state.reactionId) {
     return;
   }

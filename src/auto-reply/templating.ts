@@ -162,6 +162,8 @@ export type MsgContext = Partial<CanonicalInboundText> & {
    * forking or parent-session lifecycle behavior.
    */
   ModelParentSessionKey?: string;
+  /** Internal event identity for dedupe; never a provider message API target. */
+  InboundEventId?: string;
   MessageSid?: string;
   /** Provider-specific full message id when MessageSid is a shortened alias. */
   MessageSidFull?: string;

@@ -56,7 +56,8 @@ function resolveInboundDedupeSessionScope(ctx: MsgContext): string {
 function buildInboundDedupeKey(ctx: MsgContext): string | null {
   const provider =
     normalizeOptionalLowercaseString(ctx.OriginatingChannel ?? ctx.Provider ?? ctx.Surface) || "";
-  const messageId = normalizeOptionalString(ctx.MessageSid);
+  const messageId =
+    normalizeOptionalString(ctx.InboundEventId) ?? normalizeOptionalString(ctx.MessageSid);
   if (!provider || !messageId) {
     return null;
   }

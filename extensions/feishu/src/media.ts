@@ -28,6 +28,7 @@ import { createFeishuClient } from "./client.js";
 import { requestFeishuApi } from "./comment-shared.js";
 import { normalizeFeishuExternalKey } from "./external-keys.js";
 import { saveMediaStreamWithIdleTimeout } from "./media-chunk-idle.js";
+import { assertFeishuMessageId } from "./message-id.js";
 import { getFeishuRuntime } from "./runtime.js";
 import {
   assertFeishuMessageApiSuccess,
@@ -364,6 +365,7 @@ async function saveMessageResourceWithType(params: {
   maxBytes: number;
   originalFilename?: string;
 }): Promise<SaveMessageResourceResult> {
+  assertFeishuMessageId(params.messageId);
   const response = await params.client.im.messageResource.get({
     path: { message_id: params.messageId, file_key: params.fileKey },
     params: { type: params.type },

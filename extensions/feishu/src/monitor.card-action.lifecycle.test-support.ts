@@ -213,7 +213,8 @@ describe("Feishu card-action lifecycle", () => {
     const finalized = latestFinalizedContext();
     expect(finalized.AccountId).toBe("acct-card");
     expect(finalized.SessionKey).toBe("agent:bound-agent:feishu:direct:ou_user1");
-    expect(finalized.MessageSid).toBe("card-action-tok-card-once");
+    expect(finalized.MessageSid).toBeUndefined();
+    expect(finalized.InboundEventId).toBe("card-action-tok-card-once");
     expect(touchBindingMock).toHaveBeenCalledWith("binding-card");
 
     expectFeishuReplyDispatcherSentFinalReplyOnce({ createFeishuReplyDispatcherMock });
@@ -256,7 +257,8 @@ describe("Feishu card-action lifecycle", () => {
     expect(dispatcherParams.accountId).toBe("acct-card");
     expect(dispatcherParams.chatId).toBe(chatId);
     expect(dispatcherParams.replyToMessageId).toBe("om_card_v2");
-    expect(latestFinalizedContext().MessageSid).toBe("card-action-tok-card-v2-context");
+    expect(latestFinalizedContext().MessageSid).toBe("om_card_v2");
+    expect(latestFinalizedContext().InboundEventId).toBe("card-action-tok-card-v2-context");
   });
 
   it("routes authenticated group callbacks when the group requires a mention", async () => {
@@ -275,7 +277,7 @@ describe("Feishu card-action lifecycle", () => {
     expect(lastRuntime?.error).not.toHaveBeenCalled();
     expect(dispatchReplyFromConfigMock).toHaveBeenCalledTimes(1);
     expect(latestReplyDispatcherParams().chatId).toBe("oc_group_require_mention");
-    expect(latestFinalizedContext().MessageSid).toBe("card-action-tok-card-require-mention");
+    expect(latestFinalizedContext().MessageSid).toBeUndefined();
   });
 
   it("prefers the original context message id over a temporary callback id", async () => {
@@ -342,7 +344,7 @@ describe("Feishu card-action lifecycle", () => {
         ctx: expect.objectContaining({
           AccountId: "acct-card",
           SessionKey: "agent:bound-agent:feishu:direct:ou_user1",
-          MessageSid: "card-action-tok-card-v2-nested-operator",
+          MessageSid: "om_card_v2_nested",
         }),
       }),
     );
@@ -378,7 +380,7 @@ describe("Feishu card-action lifecycle", () => {
     expect(dispatcherParams.accountId).toBe("acct-card");
     expect(dispatcherParams.chatId).toBe("ou_user1");
     expect(dispatcherParams.replyToMessageId).toBe("om_sdk_card");
-    expect(latestFinalizedContext().MessageSid).toBe("card-action-tok-card-sdk-flat");
+    expect(latestFinalizedContext().MessageSid).toBe("om_sdk_card");
   });
 
   it("plain-sends card action replies when Feishu provides no real message id", async () => {
@@ -408,7 +410,7 @@ describe("Feishu card-action lifecycle", () => {
     expect(dispatcherParams.accountId).toBe("acct-card");
     expect(dispatcherParams.chatId).toBe("ou_user1");
     expect(dispatcherParams.replyToMessageId).toBeUndefined();
-    expect(latestFinalizedContext().MessageSid).toBe("card-action-tok-card-no-reply-target");
+    expect(latestFinalizedContext().MessageSid).toBeUndefined();
   });
 
   it("plain-sends card action replies when only a temporary callback id is available", async () => {

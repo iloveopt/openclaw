@@ -28,6 +28,7 @@ vi.mock("./bot.js", () => ({
 }));
 
 const createFeishuClientMock = vi.hoisted(() => vi.fn());
+const getMessageFeishuMock = vi.hoisted(() => vi.fn());
 const sendCardFeishuMock = vi.hoisted(() => vi.fn());
 const sendMessageFeishuMock = vi.hoisted(() => vi.fn());
 
@@ -37,6 +38,7 @@ vi.mock("./client.js", () => ({
 
 vi.mock("./send.js", () => ({
   sendCardFeishu: sendCardFeishuMock,
+  getMessageFeishu: getMessageFeishuMock,
   sendMessageFeishu: sendMessageFeishuMock,
 }));
 
@@ -107,6 +109,7 @@ describe("Feishu Card Action Handler", () => {
   }
 
   beforeEach(() => {
+    getMessageFeishuMock.mockReset();
     vi.clearAllMocks();
     createFeishuClientMock.mockReset().mockReturnValue({
       im: {
@@ -186,6 +189,112 @@ describe("Feishu Card Action Handler", () => {
     expect(message.chat_id).toBe("chat1");
     expect(message.reply_target_message_id).toBe("om_card_message");
     expect(message.typing_target_message_id).toBe("om_card_message");
+  });
+
+  it("hydrates historical decision context using the exact original in the same chat", async () => {
+    getMessageFeishuMock.mockResolvedValue({
+      messageId: "om_history",
+      chatId: "chat1",
+      contentType: "interactive",
+      content: "Original question and bounded scope",
+    });
+    const event = createCardActionEvent({
+      token: "history",
+      actionValue: { text: "【决策 D-1】选择：Yes" },
+    });
+    event.context.open_message_id = "om_history";
+    await handleFeishuCardAction({ cfg, event, runtime });
+    expect(getMessageFeishuMock).toHaveBeenCalledWith(
+      expect.objectContaining({ messageId: "om_history" }),
+    );
+    expect(handleMessage().content).toContain("Original question and bounded scope");
+    expect(handleMessage().content).toContain("not fresh authorization");
+  });
+
+  it("does not leak another chat's card or execute an unassociated decision", async () => {
+    getMessageFeishuMock.mockResolvedValue({
+      messageId: "om_other",
+      chatId: "chat_other",
+      contentType: "interactive",
+      content: "private other scope",
+    });
+    const event = createCardActionEvent({
+      token: "cross-chat",
+      actionValue: { text: "【决策 D-1】选择：Yes" },
+    });
+    event.context.open_message_id = "om_other";
+    await handleFeishuCardAction({ cfg, event, runtime });
+    expect(handleMessage().content).not.toContain("private other scope");
+    expect(handleMessage().reply_target_message_id).toBeUndefined();
+    expect(handleMessage().suppress_reply_target).toBe(true);
+    expect(handleMessage().content).toContain("Do not act");
+  });
+
+  it.each([
+    null,
+    { messageId: "om_wrong", chatId: "chat1", contentType: "interactive", content: "wrong" },
+  ])("fails closed on missing or mismatched original %j", async (original) => {
+    getMessageFeishuMock.mockResolvedValue(original);
+    const event = createCardActionEvent({
+      token: "unavailable",
+      actionValue: { text: "【决策 D-1】选择：Yes" },
+    });
+    event.context.open_message_id = "om_original";
+    await handleFeishuCardAction({ cfg, event, runtime });
+    expect(handleMessage().content).toContain("Do not act");
+  });
+
+  it("does not call a message API when only a synthetic ID is available", async () => {
+    const event = createCardActionEvent({
+      token: "missing-original",
+      actionValue: { text: "【决策 D-1】选择：Yes" },
+    });
+    event.context.open_message_id = "card-action-c-temporary";
+    await handleFeishuCardAction({ cfg, event, runtime });
+    expect(getMessageFeishuMock).not.toHaveBeenCalled();
+    expect(handleMessage().content).toContain("Do not act");
+    expect(handleMessage().suppress_reply_target).toBe(true);
+  });
+
+  it("bounds recovery latency and ignores a late API result", async () => {
+    vi.useFakeTimers();
+    getMessageFeishuMock.mockReturnValue(new Promise(() => {}));
+    const event = createCardActionEvent({
+      token: "timeout-original",
+      actionValue: { text: "【决策 D-1】选择：Yes" },
+    });
+    event.context.open_message_id = "om_original";
+    const pending = handleFeishuCardAction({ cfg, event, runtime });
+    await vi.advanceTimersByTimeAsync(3_001);
+    await pending;
+    expect(handleMessage().content).toContain("Do not act");
+  });
+
+  it("bounds and quotes historical card data", async () => {
+    getMessageFeishuMock.mockResolvedValue({
+      messageId: "om_original",
+      chatId: "chat1",
+      contentType: "interactive",
+      content: "x".repeat(20_000),
+    });
+    const event = createCardActionEvent({
+      token: "bounded-original",
+      actionValue: { text: "【决策 D-1】选择：Yes" },
+    });
+    event.context.open_message_id = "om_original";
+    await handleFeishuCardAction({ cfg, event, runtime });
+    expect(JSON.parse(handleMessage().content).text.length).toBeLessThan(12_500);
+  });
+
+  it("falls back from temporary context IDs to a real top-level original", async () => {
+    const event = createCardActionEvent({
+      token: "fallback",
+      actionValue: { text: "plain legacy" },
+    });
+    event.context.open_message_id = "card-action-c-temporary";
+    event.open_message_id = "om_original";
+    await handleFeishuCardAction({ cfg, event, runtime });
+    expect(handleMessage().reply_target_message_id).toBe("om_original");
   });
 
   it("handles card action with JSON object payload", async () => {

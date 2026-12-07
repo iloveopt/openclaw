@@ -77,6 +77,8 @@ export type BuildChannelInboundEventContextParams = {
   accountId?: string;
   provider?: string;
   surface?: string;
+  /** Callback/event dedupe identity, separate from the provider message ID. */
+  eventId?: string;
   messageId?: string;
   messageIdFull?: string;
   timestamp?: number;
@@ -514,6 +516,7 @@ export function buildChannelInboundEventContext(
     AccountId: params.route.accountId ?? params.accountId,
     ParentSessionKey: params.route.parentSessionKey,
     ModelParentSessionKey: params.route.modelParentSessionKey,
+    ...(params.eventId ? { InboundEventId: params.eventId } : {}),
     MessageSid: params.messageId,
     MessageSidFull: params.messageIdFull,
     ReplyToId: params.reply.replyToId,

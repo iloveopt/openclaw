@@ -36,6 +36,14 @@ function createBaseContextParams(
   };
 }
 
+it("preserves internal callback event identity separately from a provider message ID", () => {
+  const ctx = buildChannelInboundEventContext(
+    createBaseContextParams({ eventId: "event-one", messageId: "om_original" }),
+  );
+  expect(ctx.InboundEventId).toBe("event-one");
+  expect(ctx.MessageSid).toBe("om_original");
+});
+
 describe("resolveInboundSupplementalSenderAllowed", () => {
   it.each([
     {

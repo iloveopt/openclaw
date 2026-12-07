@@ -14,6 +14,7 @@ import { createEventDispatcher } from "./client.js";
 import { isRecord, readString } from "./comment-shared.js";
 import { hasProcessedFeishuMessage, warmupDedupFromPluginState } from "./dedup.js";
 import { createFeishuDurableIngress, type FeishuIngressLifecycle } from "./feishu-ingress.js";
+import { resolveCardOriginalMessageId } from "./message-id.js";
 import { applyBotIdentityState, startBotIdentityRecovery } from "./monitor.bot-identity.js";
 import { createFeishuBotMenuHandler } from "./monitor.bot-menu-handler.js";
 import { createFeishuDriveCommentNoticeHandler } from "./monitor.comment-notice-handler.js";
@@ -253,7 +254,10 @@ function parseFeishuCardActionEventPayload(value: unknown): FeishuCardActionEven
   const actionValue = action.value;
   // Prefer context.open_message_id (original card message) over value.open_message_id
   // which may be a temporary card-action-c-* ID that is not a valid Feishu message ID.
-  const openMessageId = firstString(context.open_message_id, value.open_message_id);
+  const openMessageId = resolveCardOriginalMessageId(
+    readString(context.open_message_id),
+    readString(value.open_message_id),
+  );
   const contextOpenId = firstString(context.open_id, openId);
   const contextUserId = firstString(context.user_id, userId);
   const chatId = firstString(context.chat_id, context.open_chat_id);
